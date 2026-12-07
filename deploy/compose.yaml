@@ -1,0 +1,64 @@
+name: riyadh-archive
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: archive
+      POSTGRES_USER: archive
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set database password}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U archive -d archive"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      RR_DATABASE: Host=postgres;Database=archive;Username=archive;Password=${POSTGRES_PASSWORD};Maximum Pool Size=40
+      RR_FILE_ROOT: /data/files
+      RR_DOWNLOAD_FILE: /downloads/RiyadhRoadsArchive-Windows.zip
+      RR_TRUSTED_PROXIES: 172.29.81.10
+    volumes:
+      - ${RR_STORAGE_PATH:?Set absolute persistent storage directory}:/data
+      - ${RR_RELEASE_PATH:?Set absolute release directory}:/downloads:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal,edge]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+  gateway:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      RR_DOMAIN: ${RR_DOMAIN:?Set public domain}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./gateway:/etc/caddy:ro
+      - caddy:/data
+      - caddy_config:/config
+    depends_on: [api]
+    networks:
+      edge:
+        ipv4_address: 172.29.81.10
+volumes:
+  postgres:
+  caddy:
+  caddy_config:
+networks:
+  internal:
+    internal: true
+  edge:
+    ipam:
+      config:
+        - subnet: 172.29.81.0/24

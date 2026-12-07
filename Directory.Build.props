@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <ArchiveTargetFramework Condition="'$(ArchiveTargetFramework)' == ''">net10.0</ArchiveTargetFramework>
+    <TargetFramework>$(ArchiveTargetFramework)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <Version>1.0.0-rc.4</Version>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>true</NuGetAudit>
+  </PropertyGroup>
+</Project>

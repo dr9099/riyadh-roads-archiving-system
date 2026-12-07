@@ -1,0 +1,14 @@
+[Unit]
+Description=Riyadh archive encrypted daily backup
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/riyadh-archive/deploy
+EnvironmentFile=/etc/riyadh-archive/backup.env
+ExecStart=/bin/sh /srv/riyadh-archive/deploy/backup.sh
+UMask=0077
+NoNewPrivileges=true
+TimeoutStartSec=infinity

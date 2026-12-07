@@ -1,0 +1,20 @@
+<Application x:Class="Riyadh.Archive.Desktop.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Application.Resources>
+  <SolidColorBrush x:Key="Brand" Color="#015895"/>
+  <SolidColorBrush x:Key="Ink" Color="#17334A"/>
+  <SolidColorBrush x:Key="Muted" Color="#62798A"/>
+  <Style TargetType="Window"><Setter Property="FontFamily" Value="Segoe UI"/><Setter Property="FontSize" Value="15"/><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Background" Value="#F3F6FA"/><Setter Property="FlowDirection" Value="RightToLeft"/></Style>
+  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#015895"/><Setter Property="Foreground" Value="White"/><Setter Property="Padding" Value="18,11"/><Setter Property="Margin" Value="0,4,8,4"/><Setter Property="Cursor" Value="Hand"/><Setter Property="BorderThickness" Value="0"/><Setter Property="FontSize" Value="14"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="ButtonBorder" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ButtonBorder" Property="Opacity" Value="0.85"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="ButtonBorder" Property="Opacity" Value="0.4"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="TextBox"><Setter Property="Padding" Value="10,8"/><Setter Property="Margin" Value="0,4,0,10"/><Setter Property="BorderBrush" Value="#CFDBE4"/><Setter Property="BorderThickness" Value="1"/><Setter Property="FontSize" Value="15"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+  <Style TargetType="PasswordBox"><Setter Property="Padding" Value="10,8"/><Setter Property="Margin" Value="0,4,0,10"/><Setter Property="BorderBrush" Value="#CFDBE4"/></Style>
+  <Style TargetType="ComboBox"><Setter Property="Padding" Value="10,8"/><Setter Property="Margin" Value="0,4,0,10"/><Setter Property="FontSize" Value="14"/></Style>
+  <Style TargetType="DatePicker"><Setter Property="Margin" Value="0,4,0,10"/><Setter Property="Padding" Value="7"/></Style>
+  <Style TargetType="DataGrid"><Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="HeadersVisibility" Value="Column"/><Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="HorizontalGridLinesBrush" Value="#EDF1F5"/><Setter Property="BorderThickness" Value="0"/><Setter Property="RowHeight" Value="44"/><Setter Property="ColumnHeaderHeight" Value="42"/><Setter Property="Background" Value="White"/><Setter Property="AlternatingRowBackground" Value="#F7FAFC"/><Setter Property="SelectionMode" Value="Single"/><Setter Property="CanUserDeleteRows" Value="False"/></Style>
+  <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#EAF1F7"/><Setter Property="Foreground" Value="#24465D"/><Setter Property="Padding" Value="12,8"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="BorderThickness" Value="0"/></Style>
+  <Style TargetType="DataGridCell"><Setter Property="Padding" Value="8,6"/><Setter Property="BorderThickness" Value="0"/></Style>
+ </Application.Resources>
+</Application>

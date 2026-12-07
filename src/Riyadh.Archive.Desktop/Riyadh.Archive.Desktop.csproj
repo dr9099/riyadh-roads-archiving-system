@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(ArchiveTargetFramework)-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>RiyadhArchive</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Company>شركة طرق الرياض للمقاولات</Company>
+    <Product>أرشيف طرق الرياض</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Riyadh.Archive.Storage/Riyadh.Archive.Storage.csproj" />
+    <PackageReference Include="NTwain" Version="3.7.6" />
+    <Resource Include="../../موارد/Logo.png" Link="Assets/Logo.png" />
+    <EmbeddedResource Include="ThirdPartyNotices.txt" />
+    <None Update="ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="Riyadh.Archive.Desktop.Tests" />
+  </ItemGroup>
+</Project>

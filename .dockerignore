@@ -1,0 +1,8 @@
+.tools
+.artifacts
+**/bin
+**/obj
+**/.env
+**/client-config.json
+**/*.db
+.git

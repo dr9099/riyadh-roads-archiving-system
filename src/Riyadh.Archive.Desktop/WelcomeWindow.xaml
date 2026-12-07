@@ -1,0 +1,20 @@
+<Window x:Class="Riyadh.Archive.Desktop.WelcomeWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="طرق الرياض • تسجيل الدخول" Width="1020" Height="760" MinWidth="900" MinHeight="700" WindowStartupLocation="CenterScreen">
+ <Grid Margin="38"><Grid.ColumnDefinitions><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+  <Border Background="White" CornerRadius="16" Padding="34"><StackPanel>
+   <Image Source="Assets/Logo.png" Height="100" Stretch="Uniform" HorizontalAlignment="Right" Margin="0,0,0,24"/>
+   <TextBlock Text="مرحباً بعودتك" FontSize="30" FontWeight="Bold"/>
+   <TextBlock Text="أرشيف شركة طرق الرياض للمقاولات" Foreground="{StaticResource Muted}" Margin="0,8,0,26"/>
+   <TextBlock Text="رقم الهاتف أو البريد الإلكتروني"/><TextBox x:Name="Identity" FlowDirection="LeftToRight"/>
+   <TextBlock Text="كلمة المرور"/><PasswordBox x:Name="Password"/>
+   <Button x:Name="LoginButton" Content="تسجيل الدخول" Click="Login_Click"/>
+   <WrapPanel><Button Content="حساب جديد" Click="Register_Click" Background="#EAF1F7" Foreground="#015895"/><Button Content="نسيت كلمة المرور؟" Click="Reset_Click" Background="#EAF1F7" Foreground="#015895"/></WrapPanel>
+   <Button x:Name="ResumeButton" Content="متابعة جلستي المحفوظة" Click="Resume_Click" Visibility="Collapsed" Background="#EAF1F7" Foreground="#015895"/>
+   <TextBlock x:Name="Message" Foreground="#A3452C" Margin="0,16,0,10"/>
+  </StackPanel></Border>
+  <Border Grid.Column="1" Background="#015895" CornerRadius="16" Padding="34" Margin="24,0,0,0"><StackPanel VerticalAlignment="Center">
+   <TextBlock Text="كل مستند،&#10;في مكانه." Foreground="White" FontSize="42" FontWeight="Bold" Margin="0,0,0,20"/>
+   <TextBlock Text="أعمالك، مرفقاتك، وتفاصيلك محفوظة في مساحة واحدة. ابدأ سنداً، أكمله لاحقاً، واعثر عليه بسهولة." Foreground="#D9EAF6" FontSize="18" LineHeight="32"/>
+   <Border Background="#176AA4" CornerRadius="10" Padding="18" Margin="0,34,0,20"><TextBlock Text="حفظ محلي تلقائي&#10;مزامنة عند الاتصال&#10;مساحة خاصة لكل موظف" Foreground="White" FontSize="16" LineHeight="30"/></Border>
+  </StackPanel></Border>
+ </Grid>
+</Window>

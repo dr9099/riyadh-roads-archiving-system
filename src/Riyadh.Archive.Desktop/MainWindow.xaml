@@ -1,0 +1,28 @@
+<Window x:Class="Riyadh.Archive.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="طرق الرياض • الأرشيف" Width="1440" Height="940" MinWidth="980" MinHeight="620" WindowStartupLocation="CenterScreen">
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="245"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Border Background="White" BorderBrush="#DCE5EC" BorderThickness="0,0,0,1" Padding="20"><Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <StackPanel><Image Source="Assets/Logo.png" Height="85" Stretch="Uniform" Margin="0,8,0,16"/><TextBlock Text="مساحة العمل" FontSize="12" Foreground="{StaticResource Muted}" Margin="12,0,0,12"/></StackPanel>
+   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+    <Button Content="الرئيسية" Tag="home" Click="Navigate"/>
+    <Button Content="المشتريات والتوريدات" Tag="supplies" Click="Navigate"/>
+    <Button Content="الطلبات" Tag="requests" Click="Navigate"/>
+    <Button Content="المستخلصات" Tag="claims" Click="Navigate"/>
+    <Button Content="العقود" Tag="contracts" Click="Navigate"/>
+    <Separator Margin="0,18"/>
+    <Button Content="الأعمال المحفوظة" Tag="works" Click="Navigate" Background="#EBF2F8" Foreground="#015895"/>
+    <Button Content="التقارير" Tag="reports" Click="Navigate" Background="#EBF2F8" Foreground="#015895"/>
+    <Button Content="ملاحظاتي وتذكيراتي" Tag="notes" Click="Navigate" Background="#EBF2F8" Foreground="#015895"/>
+    <Button Content="النسخ والاستعادة" Tag="backup" Click="Navigate" Background="#EBF2F8" Foreground="#015895"/>
+    <Button Content="الإعداد والتهيئة" Tag="settings" Click="Navigate" Background="#EBF2F8" Foreground="#015895"/>
+    <Button Content="التواصل مع المدير" Click="Chat_Click" Background="#EBF2F8" Foreground="#015895"/>
+   </StackPanel></ScrollViewer>
+   <StackPanel Grid.Row="2" Margin="0,12,0,0"><TextBlock Text="شركة طرق الرياض للمقاولات" FontSize="12"/><Button Content="تسجيل الخروج" Click="Logout_Click" Background="#EAF1F7" Foreground="#015895"/></StackPanel>
+  </Grid></Border>
+  <Grid Grid.Column="1" Margin="30,22"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <DockPanel Margin="0,0,0,18"><TextBlock x:Name="PageTitle" Text="الرئيسية" FontSize="27" FontWeight="Bold"/><TextBlock Text="الأرشيف الإلكتروني" DockPanel.Dock="Left" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/></DockPanel>
+   <Border Grid.Row="1" Background="#FFF3D9" CornerRadius="8" Padding="14,10" Margin="0,0,0,18"><TextBlock x:Name="SessionBanner" Text="جارٍ التحقق من الاتصال • أعمالك محفوظة محلياً" Foreground="#785820" FontSize="13" TextWrapping="Wrap"/></Border>
+   <ContentControl x:Name="PageContent" Grid.Row="2"/>
+   <Border Grid.Row="3" Background="White" CornerRadius="8" Padding="14,10" Margin="0,14,0,0"><TextBlock x:Name="Status" Text="جاهز" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap"/></Border>
+  </Grid>
+ </Grid>
+</Window>

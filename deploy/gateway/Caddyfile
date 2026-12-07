@@ -1,0 +1,11 @@
+{$RR_DOMAIN} {
+    encode zstd gzip
+    header Strict-Transport-Security "max-age=31536000"
+    request_body {
+        max_size 90MB
+    }
+    reverse_proxy api:8080 {
+        lb_try_duration 5s
+        fail_duration 10s
+    }
+}

@@ -1,0 +1,24 @@
+namespace Riyadh.Archive.Core;
+
+public sealed record LoginRequest(string Identity, string Password, Guid DeviceId);
+public sealed record UserProfile(Guid Id, string Name, string Phone, string Email, string Job, string Department, AccountRole Role, bool MustChangePassword);
+public sealed record AuthResponse(string Token, UserProfile User, string? SignedLease, string? VaultKey, DateTimeOffset ServerUtc);
+public sealed record SignedLease(SessionLease Lease, long Generation, string Signature);
+public sealed record RegisterRequest(string Name, string Phone, string Email, string Password, string Job, string Department, string VerificationTicket);
+public sealed record OtpRequest(string Phone, string Purpose);
+public sealed record OtpVerify(string ChallengeId, string Code);
+public sealed record PasswordChange(string OldPassword, string NewPassword, string? NewIdentity=null);
+public sealed record PasswordReset(string Ticket, string NewPassword);
+public sealed record CatalogItem(Guid Id, string Kind, string Name, bool Active, bool Used, Guid[]? NetworkIds=null);
+public sealed record SyncPut(Guid OperationId, Guid DocumentId, long ExpectedServerRevision, int LocalRevision, string EncryptedPayload, DocumentMetadata Metadata, Guid[] CatalogIds,int SchemaVersion=1,int ClientSchemaVersion=1);
+public sealed record SyncResult(Guid DocumentId, long ServerRevision, int LocalRevision);
+public sealed record RemoteDocument(Guid DocumentId, long ServerRevision, string EncryptedPayload, DateTimeOffset UpdatedUtc);
+public sealed record ChatMessage(Guid Id, Guid Sender, Guid Recipient, string Text, DateTimeOffset AtUtc, string? FileId=null, string? FileName=null);
+public sealed record SendChat(Guid Recipient, string Text, string? FileId=null, string? FileName=null);
+public sealed record PersonalPut(Guid OperationId,string Name,long ExpectedServerRevision,long LocalRevision,string EncryptedPayload);
+public sealed record PersonalResult(string Name,long ServerRevision,long LocalRevision);
+public sealed record RemotePersonal(string Name,long ServerRevision,string EncryptedPayload);
+public sealed record HistoryEnvelope(Guid Id,Guid DocumentId,string AuditPayload,string? PreviousPayload);
+public sealed record RemoteHistory(long Sequence,HistoryEnvelope Entry);
+public sealed record DocumentChange(long Sequence,RemoteDocument Document);
+public sealed record DocumentChangesPage(List<DocumentChange> Changes,long NextCursor,bool HasMore);
