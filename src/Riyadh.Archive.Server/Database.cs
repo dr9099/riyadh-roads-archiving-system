@@ -6,7 +6,7 @@ namespace Riyadh.Archive.Server;
 
 public sealed class Database(IConfiguration config)
 {
-    const int CurrentDatabaseVersion = 4;
+    const int CurrentDatabaseVersion = 5;
 
     public NpgsqlConnection Connect()
     {
@@ -35,6 +35,7 @@ public sealed class Database(IConfiguration config)
         using(var gate=Cmd(db,"SELECT pg_advisory_xact_lock(78235521)"))gate.ExecuteNonQuery();
         if (HasSchema(db, CurrentDatabaseVersion)) { tx.Commit(); return; }
         if (!HasSchema(db, 3)) InstallArchiveSchema(db);
+        if (!HasSchema(db, 4)) {
         using var admission = Cmd(db, """
           CREATE TABLE rr.login_admission(
               kind smallint NOT NULL,
@@ -44,8 +45,18 @@ public sealed class Database(IConfiguration config)
               PRIMARY KEY(kind,bucket));
           CREATE INDEX login_admission_expiry ON rr.login_admission(expires_at);
           INSERT INTO rr.schema_versions(version) VALUES(@version);
-          """, ("version", CurrentDatabaseVersion));
+          """, ("version", 4));
         admission.ExecuteNonQuery();
+        }
+        using var files = Cmd(db, """
+          CREATE TABLE rr.file_uploads(id uuid PRIMARY KEY,owner uuid NOT NULL REFERENCES rr.users(id),file_id uuid NOT NULL,length bigint NOT NULL CHECK(length BETWEEN 1 AND 73400320),sha256 text NOT NULL,ready boolean NOT NULL DEFAULT false,expires timestamptz NOT NULL DEFAULT now()+interval '1 hour');
+          CREATE INDEX file_upload_expiry ON rr.file_uploads(expires) WHERE NOT ready;
+          CREATE INDEX file_upload_owner ON rr.file_uploads(owner) WHERE NOT ready;
+          CREATE TABLE rr.file_upload_chunks(upload_id uuid NOT NULL REFERENCES rr.file_uploads(id) ON DELETE CASCADE,part int NOT NULL CHECK(part BETWEEN 0 AND 69),payload bytea NOT NULL CHECK(octet_length(payload)<=1048604),PRIMARY KEY(upload_id,part));
+          CREATE TABLE rr.cloud_files(file_id uuid PRIMARY KEY REFERENCES rr.files(id),upload_id uuid UNIQUE NOT NULL REFERENCES rr.file_uploads(id));
+          INSERT INTO rr.schema_versions(version) VALUES(5);
+          """);
+        files.ExecuteNonQuery();
         tx.Commit();
     }
 

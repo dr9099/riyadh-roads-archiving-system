@@ -29,6 +29,8 @@ const string buildConfiguration="Release";
 #endif
 info.ArgumentList.Add(published is null?Path.Combine(root,$"src/Riyadh.Archive.Server/bin/{buildConfiguration}/net10.0/Riyadh.Archive.Server.dll"):Path.Combine(info.WorkingDirectory,"Riyadh.Archive.Server.dll"));
 foreach(var pair in secrets)info.Environment[pair.Key]=pair.Value;
+// Restricted Windows test accounts cannot write to the system Event Log.
+info.Environment["Logging__EventLog__LogLevel__Default"]="None";
 using var process=Process.Start(info)!;var output=process.StandardOutput.ReadToEndAsync();var errors=process.StandardError.ReadToEndAsync();
 var http=new HttpClient(new HttpClientHandler{UseCookies=false}){BaseAddress=new Uri("http://127.0.0.1:5189"),Timeout=TimeSpan.FromSeconds(15)};int passed=0;
 void Check(bool value,string label){if(!value)throw new Exception("FAIL "+label);Console.WriteLine("PASS "+label);passed++;}
@@ -99,11 +101,12 @@ try
     }
     using(var committed=await Request(HttpMethod.Get,"api/sync/changes?after="+changeCursor,token:emp.Token)){var page=(await committed.Content.ReadFromJsonAsync<DocumentChangesPage>())!;Check(page.Changes.Count==2&&page.Changes[0].Document.EncryptedPayload=="first-uncommitted"&&page.Changes[1].Document.EncryptedPayload=="second-writer","concurrent commits cannot hide a lower sequence behind the cursor");}
     // Exercise upgrade with existing rows inside this randomly named disposable test database only.
-    using(var oldSchema=database.Connect())using(var reset=Database.Cmd(oldSchema,"DROP TRIGGER document_change ON rr.documents; DROP TABLE rr.document_changes; DROP TABLE rr.document_change_clock; DROP TABLE rr.login_admission; DELETE FROM rr.schema_versions WHERE version>=2;"))reset.ExecuteNonQuery();
+    using(var oldSchema=database.Connect())using(var reset=Database.Cmd(oldSchema,"DROP TRIGGER document_change ON rr.documents; DROP TABLE rr.document_changes; DROP TABLE rr.document_change_clock; DROP TABLE rr.login_admission; DROP TABLE rr.cloud_files; DROP TABLE rr.file_upload_chunks; DROP TABLE rr.file_uploads; DELETE FROM rr.schema_versions WHERE version>=2;"))reset.ExecuteNonQuery();
     database.Migrate();
     using(var upgraded=await Request(HttpMethod.Get,"api/sync/changes?after=0",token:emp.Token)){var page=(await upgraded.Content.ReadFromJsonAsync<DocumentChangesPage>())!;Check(page.Changes.Count>0&&page.Changes.All(x=>x.Sequence>0),"schema upgrade backfills existing documents into incremental feed");}
     long migratedClock;using(var migrated=database.Connect())using(var query=Database.Cmd(migrated,"SELECT value FROM rr.document_change_clock WHERE user_id=@u",("u",employee)))migratedClock=(long)query.ExecuteScalar()!;
     database.Migrate();using(var unchanged=database.Connect())using(var query=Database.Cmd(unchanged,"SELECT value FROM rr.document_change_clock WHERE user_id=@u",("u",employee)))Check((long)query.ExecuteScalar()! == migratedClock,"repeated migration preserves existing change cursors");
+    await CloudFileChecks.Run(info,database,crypto,emp,emp2,root,Check);
     var historyEntry=new HistoryEnvelope(Guid.NewGuid(),doc,"encrypted-audit","encrypted-previous");
     using(var saved=await Request(HttpMethod.Put,"api/history",new[]{historyEntry},emp.Token))Check(saved.IsSuccessStatusCode,"private document history can synchronize");
     using(var retry=await Request(HttpMethod.Put,"api/history",new[]{historyEntry},emp.Token))Check(retry.IsSuccessStatusCode,"history retries are idempotent");
@@ -177,7 +180,9 @@ catch(Exception failure)
 {
     Console.Error.WriteLine(failure.ToString());Environment.ExitCode=1;
     if(!process.HasExited){process.Kill(true);await process.WaitForExitAsync();}
-    foreach(var match in System.Text.RegularExpressions.Regex.Matches(await output+await errors,"Request failed: [A-Za-z.]+; trace [a-fA-F0-9]{32}"))
+    var failedLog=await output+await errors;
+    File.WriteAllText(Path.Combine(root,".artifacts","integration-failure.log"),failedLog.Replace(secrets["RR_OWNER_PATH"]!,"[private-route]"));
+    foreach(var match in System.Text.RegularExpressions.Regex.Matches(failedLog,"Request failed: [A-Za-z.]+; trace [a-fA-F0-9]{32}"))
         Console.Error.WriteLine(match);
 }
 finally

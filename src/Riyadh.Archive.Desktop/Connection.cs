@@ -81,7 +81,32 @@ public sealed class ServerConnection : IDisposable
     public void ClearSession(){Session=null;http.DefaultRequestHeaders.Authorization=null;var path=Path.Combine(Root,"session.bin");if(File.Exists(path))File.Delete(path);}
     public async Task<T> Send<T>(HttpMethod method,string route,object? body=null,CancellationToken cancel=default)
     {
+        var kind = route.Trim('/') switch { "api/personal" => "personal", "api/history" => "history", "api/sync/document" => "document", _ => null };
+        if (method == HttpMethod.Put && body != null && kind != null)
+        {
+            var encoded = JsonSerializer.SerializeToUtf8Bytes(body, json);
+            if (encoded.Length > 3 * 1024 * 1024)
+            {
+                using var transport = await http.GetAsync("api/files/transport", cancel);
+                if (transport.IsSuccessStatusCode && (await transport.Content.ReadFromJsonAsync<FileTransport>(json, cancel))?.Chunked == true)
+                {
+                    if (encoded.Length > 12 * 1024 * 1024) throw new InvalidDataException("بيانات المزامنة أكبر من الحد المسموح.");
+                    var upload = await Stage(Guid.NewGuid(), encoded, cancel);
+                    try
+                    {
+                        using var dispatched = await http.PostAsJsonAsync($"api/files/uploads/{upload}/dispatch/{kind}", new { }, cancel);
+                        return await ReadResponse<T>(dispatched, cancel);
+                    }
+                    finally { await AbortUpload(upload); }
+                }
+                if (!transport.IsSuccessStatusCode && transport.StatusCode != HttpStatusCode.NotFound) throw await Failure(transport, "تعذر الاتصال بخدمة المزامنة.", cancel);
+            }
+        }
         using var request=new HttpRequestMessage(method,route);if(body!=null)request.Content=JsonContent.Create(body,options:json);using var response=await http.SendAsync(request,cancel);
+        return await ReadResponse<T>(response, cancel);
+    }
+    static async Task<T> ReadResponse<T>(HttpResponseMessage response, CancellationToken cancel)
+    {
         if(!response.IsSuccessStatusCode)
         {
             throw await Failure(response,"تعذر إتمام الاتصال بخدمة الشركة.",cancel);
@@ -89,8 +114,45 @@ public sealed class ServerConnection : IDisposable
         if(response.StatusCode==HttpStatusCode.NoContent)return default!;
         return await response.Content.ReadFromJsonAsync<T>(json,cancel)??throw new InvalidDataException("استجابة غير مكتملة.");
     }
+    async Task<Guid> Stage(Guid id, byte[] bytes, CancellationToken cancel = default)
+    {
+        var start = await Send<UploadStarted>(HttpMethod.Post, $"api/files/{id}/uploads", new { length = bytes.LongLength, sha256 = Convert.ToHexString(SHA256.HashData(bytes)) }, cancel);
+        try
+        {
+            const int chunkSize = 1024 * 1024;
+            for (int offset = 0, part = 0; offset < bytes.Length; offset += chunkSize, part++)
+            {
+                using var content = new ByteArrayContent(bytes, offset, Math.Min(chunkSize, bytes.Length - offset));
+                using var chunk = await http.PutAsync($"api/files/uploads/{start.UploadId}/{part}", content, cancel);
+                if (!chunk.IsSuccessStatusCode) throw await Failure(chunk, "تعذر رفع جزء من البيانات.", cancel);
+            }
+            return start.UploadId;
+        }
+        catch { await AbortUpload(start.UploadId); throw; }
+    }
+    async Task AbortUpload(Guid upload)
+    {
+        try { using var aborted = await http.DeleteAsync($"api/files/uploads/{upload}"); } catch (HttpRequestException) { } catch (TaskCanceledException) { }
+    }
     public async Task Upload(Guid id,byte[] bytes)
     {
+        using var transport = await http.GetAsync("api/files/transport");
+        if (transport.IsSuccessStatusCode && (await transport.Content.ReadFromJsonAsync<FileTransport>(json))?.Chunked == true)
+        {
+            if (bytes.Length is <= 0 or > 70 * 1024 * 1024) throw new InvalidDataException("حجم المرفق غير صالح.");
+            var upload = await Stage(id, bytes);
+            try
+            {
+                await Send<object>(HttpMethod.Post, $"api/files/uploads/{upload}/complete", new { });
+            }
+            catch
+            {
+                await AbortUpload(upload);
+                throw;
+            }
+            return;
+        }
+        if (!transport.IsSuccessStatusCode && transport.StatusCode != HttpStatusCode.NotFound) throw await Failure(transport, "تعذر التحقق من خدمة رفع المرفقات.");
         using var req=new HttpRequestMessage(HttpMethod.Put,"api/files/"+id){Content=new ByteArrayContent(bytes)};req.Headers.Add("X-Content-SHA256",Convert.ToHexString(SHA256.HashData(bytes)));using var response=await http.SendAsync(req);if(!response.IsSuccessStatusCode)throw await Failure(response,"تعذر رفع المرفق.");
     }
     public async Task<byte[]> Download(Guid id){using var response=await http.GetAsync("api/files/"+id);if(!response.IsSuccessStatusCode)throw await Failure(response,"تعذر تنزيل المرفق.");return await response.Content.ReadAsByteArrayAsync();}
@@ -103,5 +165,7 @@ public sealed class ServerConnection : IDisposable
     }
     public void Dispose()=>http.Dispose();
     sealed record RenewResponse(string SignedLease,DateTimeOffset ServerUtc);
+    sealed record FileTransport(bool Chunked);
+    sealed record UploadStarted(Guid UploadId);
 }
 public sealed class ServerException(HttpStatusCode code,string message):Exception(message){public HttpStatusCode Status{get;}=code;}

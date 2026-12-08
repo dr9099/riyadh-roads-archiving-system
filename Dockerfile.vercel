@@ -1,0 +1,14 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /source
+COPY Directory.Build.props NuGet.config ./
+COPY src/Riyadh.Archive.Core/ src/Riyadh.Archive.Core/
+COPY src/Riyadh.Archive.Server/ src/Riyadh.Archive.Server/
+RUN dotnet publish src/Riyadh.Archive.Server -c Release -o /out --self-contained false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /out .
+ENV ASPNETCORE_ENVIRONMENT=Production RR_HOSTING=vercel RR_FILE_STORAGE=postgres PORT=8080
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Riyadh.Archive.Server.dll"]

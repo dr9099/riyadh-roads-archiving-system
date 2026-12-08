@@ -11,13 +11,25 @@ using Riyadh.Archive.Server;
 
 if(args.SequenceEqual(new[]{"--verify-restore"})){Environment.ExitCode=await RestoreVerifier.Run();return;}
 var builder=WebApplication.CreateBuilder(args);
+var vercel = builder.Configuration["RR_HOSTING"] == "vercel";
+var cloudFiles = builder.Configuration["RR_FILE_STORAGE"] == "postgres";
+if (vercel && !cloudFiles) throw new InvalidOperationException("Vercel requires RR_FILE_STORAGE=postgres; local files are not durable.");
+if (vercel && (builder.Configuration["CRON_SECRET"]?.Length ?? 0) < 32) throw new InvalidOperationException("Vercel requires a CRON_SECRET of at least 32 characters.");
+if (vercel)
+{
+    var port = builder.Configuration["PORT"] ?? "8080";
+    if (!int.TryParse(port, out var parsedPort) || parsedPort is < 1 or > 65535) throw new InvalidOperationException("Invalid PORT.");
+    builder.WebHost.UseUrls($"http://0.0.0.0:{parsedPort}");
+    // Vercel is the only public ingress for this deployment; trust its final proxy hop.
+    builder.Services.Configure<ForwardedHeadersOptions>(o => { o.KnownIPNetworks.Clear(); o.KnownProxies.Clear(); o.ForwardLimit = 1; });
+}
 // Suppress framework request-path logging; the private portal route is a deployment secret.
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 builder.Services.Configure<ForwardedHeadersOptions>(o=>{o.ForwardedHeaders=ForwardedHeaders.XForwardedFor|ForwardedHeaders.XForwardedProto;foreach(var ip in (builder.Configuration["RR_TRUSTED_PROXIES"]??"").Split(',',StringSplitOptions.RemoveEmptyEntries))o.KnownProxies.Add(System.Net.IPAddress.Parse(ip.Trim()));});
 builder.WebHost.ConfigureKestrel(o=>o.Limits.MaxRequestBodySize=90*1024*1024);
 builder.Services.AddSingleton<Database>();builder.Services.AddSingleton<ServerCrypto>();builder.Services.AddSingleton<IdentityService>();builder.Services.AddSingleton<PhoneVerification>();
 builder.Services.AddSingleton<LoginAdmission>();
-builder.Services.AddHostedService(services => services.GetRequiredService<LoginAdmission>());
+if (!vercel) builder.Services.AddHostedService(services => services.GetRequiredService<LoginAdmission>());
 builder.Services.AddHttpClient("whatsapp",c=>c.Timeout=TimeSpan.FromSeconds(20));
 builder.Services.AddRateLimiter(o=>
 {
@@ -36,7 +48,7 @@ var oldPortalAssets = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 var supportJournal=new SupportJournal();
 var ownerPath=configuration["RR_OWNER_PATH"]??throw new InvalidOperationException("RR_OWNER_PATH must be a random private route segment.");
 if(!System.Text.RegularExpressions.Regex.IsMatch(ownerPath,"^[A-Za-z0-9_-]{24,80}$"))throw new InvalidOperationException("Owner route must be 24–80 random URL-safe characters.");
-var fileRoot=Path.GetFullPath(configuration["RR_FILE_ROOT"]??"data/files");Directory.CreateDirectory(fileRoot);
+var fileRoot=Path.GetFullPath(configuration["RR_FILE_ROOT"]??"data/files");if (!cloudFiles) Directory.CreateDirectory(fileRoot);
 database.Migrate();identity.Bootstrap();
 // The owner password is provisioned exclusively from the deployment secret.
 var ownerPassword=configuration["RR_OWNER_PASSWORD"]??throw new InvalidOperationException("RR_OWNER_PASSWORD required.");
@@ -73,8 +85,25 @@ app.Use(async(context,next)=>
 app.UseRateLimiter();app.UseDefaultFiles();app.UseStaticFiles();
 app.MapGet("/health/live",()=>Results.Ok(new{status="alive"}));
 app.MapGet("/health/ready",()=>{using var db=database.Connect();return Results.Ok(new{status="ready"});});
+CloudFiles.Map(app, database, identity, crypto, cloudFiles);
+if (vercel) app.MapGet("/api/internal/cleanup", (HttpContext c) =>
+{
+ var secret=configuration["CRON_SECRET"];
+ if(string.IsNullOrWhiteSpace(secret)||secret.Length<32||!CryptographicOperations.FixedTimeEquals(
+     SHA256.HashData(Encoding.UTF8.GetBytes(c.Request.Headers.Authorization.ToString())),
+     SHA256.HashData(Encoding.UTF8.GetBytes("Bearer "+secret))))return Results.Unauthorized();
+ using var db=database.Connect();
+ using var cleanup=Database.Cmd(db,"DELETE FROM rr.file_uploads WHERE id IN (SELECT id FROM rr.file_uploads WHERE NOT ready AND expires<now() LIMIT 1000); DELETE FROM rr.login_admission WHERE (kind,bucket) IN (SELECT kind,bucket FROM rr.login_admission WHERE expires_at<now() LIMIT 10000)");
+ cleanup.ExecuteNonQuery();return Results.Ok(new{status="cleaned"});
+});
 app.MapGet("/download",()=>
 {
+ var external=configuration["RR_DOWNLOAD_URL"];
+ if(!string.IsNullOrWhiteSpace(external))
+ {
+  if(!Uri.TryCreate(external,UriKind.Absolute,out var url)||url.Scheme!="https")return Results.Problem("Invalid download URL.",statusCode:503);
+  return Results.Redirect(url.AbsoluteUri);
+ }
  var path=configuration["RR_DOWNLOAD_FILE"];
  if(string.IsNullOrWhiteSpace(path)||!File.Exists(path))return Results.Problem("لم تُنشر حزمة التطبيق المعتمدة بعد. تواصل مع مسؤول النظام.",statusCode:503);
  return Results.File(Path.GetFullPath(path),"application/zip","RiyadhRoadsArchive-Windows.zip",enableRangeProcessing:true);
@@ -162,6 +191,7 @@ app.MapGet("/api/sync/documents/{id:guid}",(Guid id,HttpContext c)=>
 });
 app.MapPut("/api/files/{id:guid}",async(Guid id,HttpContext c)=>
 {
+ if(cloudFiles)throw new ApiException(426,"حدّث تطبيق الشركة لاستخدام رفع المرفقات المجزّأ.");
  var p=identity.Require(c,AccountRole.Employee,AccountRole.Administrator);using(var db=database.Connect()){if(p.Role==AccountRole.Employee)identity.RequireLease(p,db);}
  var directory=Path.Combine(fileRoot,p.Id.ToString("N"));Directory.CreateDirectory(directory);var destination=Path.Combine(directory,id.ToString("N"));var staging=destination+"."+Guid.NewGuid().ToString("N")+".tmp";
  long length=0;string hash;
@@ -176,7 +206,10 @@ app.MapPut("/api/files/{id:guid}",async(Guid id,HttpContext c)=>
 });
 app.MapGet("/api/files/{id:guid}",(Guid id,HttpContext c)=>
 {
- var p=identity.Require(c,AccountRole.Employee,AccountRole.Administrator);using var db=database.Connect();using var cmd=Database.Cmd(db,"SELECT owner,length,sha256 FROM rr.files WHERE id=@id AND ready=true AND (owner=@u OR recipient=@u)",("id",id),("u",p.Id));using var reader=cmd.ExecuteReader();if(!reader.Read())throw new ApiException(404,"المرفق غير موجود.");var user=reader.GetGuid(0);var length=reader.GetInt64(1);var hash=reader.GetString(2);c.Response.ContentLength=length;return Results.Stream(stream=>FileTransfer.Read(Path.Combine(fileRoot,user.ToString("N"),id.ToString("N")),stream,crypto,user,id,length,hash,c.RequestAborted),"application/octet-stream");
+ var p=identity.Require(c,AccountRole.Employee,AccountRole.Administrator);using var db=database.Connect();using var cmd=Database.Cmd(db,"SELECT owner,length,sha256 FROM rr.files WHERE id=@id AND ready=true AND (owner=@u OR recipient=@u)",("id",id),("u",p.Id));using var reader=cmd.ExecuteReader();if(!reader.Read())throw new ApiException(404,"المرفق غير موجود.");var user=reader.GetGuid(0);var length=reader.GetInt64(1);var hash=reader.GetString(2);reader.Close();c.Response.ContentLength=length;
+ var durable=CloudFiles.Download(database,crypto,id,user,length,hash,c.RequestAborted);if(durable!=null){c.Response.ContentLength=null;return durable;}
+ if(cloudFiles)throw new ApiException(503,"هذا المرفق يحتاج نقل التخزين القديم إلى قاعدة البيانات.");
+ return Results.Stream(stream=>FileTransfer.Read(Path.Combine(fileRoot,user.ToString("N"),id.ToString("N")),stream,crypto,user,id,length,hash,c.RequestAborted),"application/octet-stream");
 });
 app.MapGet("/api/admin/documents",(HttpContext c)=>{identity.Require(c,AccountRole.Administrator);using var db=database.Connect();using var cmd=Database.Cmd(db,"SELECT metadata FROM rr.documents ORDER BY updated DESC LIMIT 1000");using var r=cmd.ExecuteReader();var rows=new List<DocumentMetadata>();while(r.Read())rows.Add(Database.ReadJson<DocumentMetadata>(r.GetString(0)));return rows;});
 app.MapGet("/api/admin/users",(HttpContext c)=>Users(c,false));
@@ -230,7 +263,7 @@ app.MapPost("/"+ownerPath+"/users/{id:guid}/reset",(Guid id,HttpContext c)=>
 {
  var p=identity.Require(c,AccountRole.Owner);var temporary=Secrets.Token()[..24];using var db=database.Connect();using var tx=db.BeginTransaction();using(var cmd=Database.Cmd(db,"UPDATE rr.users SET password=@p,rotate=true WHERE id=@id AND role<>2",("p",Secrets.Password(temporary)),("id",id)))if(cmd.ExecuteNonQuery()!=1)throw new ApiException(404,"الحساب غير موجود.");using(var revoke=Database.Cmd(db,"DELETE FROM rr.sessions WHERE user_id=@id",("id",id)))revoke.ExecuteNonQuery();Database.Audit(db,p.Id,"temporary_password_issued",id);tx.Commit();return Results.Ok(new{temporaryPassword=temporary});
 });
-app.MapGet("/"+ownerPath+"/diagnostics",(HttpContext c)=>{identity.Require(c,AccountRole.Owner);using var db=database.Connect();return new{database="ready",utc=DateTimeOffset.UtcNow,version=typeof(Database).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,whatsappConfigured=!string.IsNullOrWhiteSpace(configuration["RR_WHATSAPP_TOKEN"]),storageAvailable=Directory.Exists(fileRoot)};});
+app.MapGet("/"+ownerPath+"/diagnostics",(HttpContext c)=>{identity.Require(c,AccountRole.Owner);using var db=database.Connect();return new{database="ready",utc=DateTimeOffset.UtcNow,version=typeof(Database).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,whatsappConfigured=!string.IsNullOrWhiteSpace(configuration["RR_WHATSAPP_TOKEN"]),storageAvailable=cloudFiles||Directory.Exists(fileRoot),storage=cloudFiles?"postgres":"local"};});
 app.MapPost("/"+ownerPath+"/users/{id:guid}/name",(Guid id,NameRequest input,HttpContext c)=>
 {
  var p=identity.Require(c,AccountRole.Owner);using var db=database.Connect();using var cmd=Database.Cmd(db,"UPDATE rr.users SET name=@n WHERE id=@id AND role<>2",("n",Secrets.Field(input.Name)),("id",id));if(cmd.ExecuteNonQuery()!=1)throw new ApiException(404,"الحساب غير موجود.");Database.Audit(db,p.Id,"user_name_changed",id);return Results.NoContent();

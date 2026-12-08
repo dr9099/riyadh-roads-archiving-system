@@ -93,7 +93,6 @@ public static class RestoreVerifier
                 catch (Exception error) when (error is CryptographicException or JsonException) { Failed("chat-payload", id); }
             }
         var root = Path.GetFullPath(fileRoot);
-        if (!Directory.Exists(root) || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("Restored file root is unavailable.");
         using (var query = Database.Cmd(db, "SELECT id,owner,length,sha256 FROM rr.files WHERE ready=true"))
         using (var reader = query.ExecuteReader())
             while (reader.Read())
@@ -101,6 +100,8 @@ public static class RestoreVerifier
                 cancel.ThrowIfCancellationRequested(); files++; var id = reader.GetGuid(0); var owner = reader.GetGuid(1); var length = reader.GetInt64(2);
                 try
                 {
+                    if (await CloudFiles.Verify(database, crypto, id, owner, length, reader.GetString(3), cancel)) { bytes += length; continue; }
+                    if (!Directory.Exists(root) || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("Restored file root is unavailable.");
                     var directory = Path.Combine(root, owner.ToString("N")); var path = Path.Combine(directory, id.ToString("N"));
                     if (length is <=0 or >70 * 1024 * 1024 || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0 || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException();
                     await FileTransfer.Read(path, Stream.Null, crypto, owner, id, length, reader.GetString(3), cancel); bytes += length;
@@ -121,7 +122,7 @@ public static class RestoreVerifier
             if(config["RR_VERIFY_DATABASE_NAME"] is string name)connection.Database=name;
             if(connection.Database?.StartsWith("restore_check_",StringComparison.Ordinal)!=true)throw new InvalidOperationException();
             config["RR_DATABASE"] = connection.ConnectionString;
-            var root = config["RR_VERIFY_FILE_ROOT"] ?? throw new InvalidOperationException();
+            var root = config["RR_VERIFY_FILE_ROOT"] ?? (config["RR_FILE_STORAGE"] == "postgres" ? Path.GetTempPath() : throw new InvalidOperationException());
             var result = await Verify(new Database(config), new ServerCrypto(config), root);
             Console.WriteLine(JsonSerializer.Serialize(result)); return result.Success ? 0 : 2;
         }

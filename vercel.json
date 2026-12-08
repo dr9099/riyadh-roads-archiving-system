@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "container",
+  "env": {
+    "PORT": "8080",
+    "RR_HOSTING": "vercel",
+    "RR_FILE_STORAGE": "postgres"
+  },
+  "crons": [
+    { "path": "/api/internal/cleanup", "schedule": "0 2 * * *" }
+  ]
+}
