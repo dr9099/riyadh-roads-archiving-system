@@ -10,6 +10,7 @@ using Riyadh.Archive.Core;
 using Riyadh.Archive.Server;
 
 var root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../"));
+if(args.SequenceEqual(new[]{"--database-config"})){DatabaseConfigurationChecks.Run();return;}
 if(args.SequenceEqual(new[]{"--offline-recovery"})){await OfflineRecoveryChecks.Run(root);return;}
 var master=Environment.GetEnvironmentVariable("RR_TEST_POSTGRES")??"Host=127.0.0.1;Port=15432;Username=rrtest;Database=postgres;Timeout=5";
 var dbName="rr_integration_"+Guid.NewGuid().ToString("N");

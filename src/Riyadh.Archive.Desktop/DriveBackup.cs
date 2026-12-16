@@ -15,8 +15,8 @@ public sealed class DriveBackup:IDisposable
     readonly HttpClient http=new(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromMinutes(10)};readonly Guid user;readonly string clientId,clientSecret,tokenPath;Token? token;
     public DriveBackup(Guid user)
     {
-        this.user=user;var path=Path.Combine(AppContext.BaseDirectory,"client-config.json");
-        using var config=File.Exists(path)?JsonDocument.Parse(File.ReadAllText(path)):JsonDocument.Parse("{}");clientId=config.RootElement.TryGetProperty("GoogleClientId",out var id)?id.GetString()??"":"";clientSecret=config.RootElement.TryGetProperty("GoogleClientSecret",out var secret)?secret.GetString()??"":"";
+        this.user=user;
+        using var config=ClientConfiguration.Read();clientId=config.RootElement.TryGetProperty("GoogleClientId",out var id)?id.GetString()??"":"";clientSecret=config.RootElement.TryGetProperty("GoogleClientSecret",out var secret)?secret.GetString()??"":"";
         if(string.IsNullOrWhiteSpace(clientId))throw new InvalidOperationException("ربط Google Drive يحتاج إعداد تطبيق الشركة لدى Google. تواصل مع مسؤول النظام.");
         var directory=Path.Combine(ServerConnection.Root,user.ToString("N"));Directory.CreateDirectory(directory);tokenPath=Path.Combine(directory,"drive-token.bin");
         if(File.Exists(tokenPath))try{token=JsonSerializer.Deserialize<Token>(DeviceKey.Transform(File.ReadAllBytes(tokenPath),false));}catch(CryptographicException){}

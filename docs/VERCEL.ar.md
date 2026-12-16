@@ -4,7 +4,7 @@
 
 ## الخدمات والمتغيرات
 
-1. وفّر قاعدة PostgreSQL خارجية خاصة بهذا النظام مع TLS ونسخ احتياطية. استخدم اتصال Npgsql من نوع `Host=...;Database=...;Username=...;Password=...;SSL Mode=VerifyFull;Maximum Pool Size=10;Timeout=15`. ليس رابط `postgres://`. يحتاج حساب التهيئة صلاحية إنشاء المخطط والجداول. اختر منطقة Vercel قريبة من القاعدة. تخزين المرفقات المشفرة داخل القاعدة يزيد مساحة التخزين وحجم النسخ الاحتياطية؛ راقب التكلفة والسعة.
+1. وفّر قاعدة PostgreSQL خارجية خاصة بهذا النظام مع TLS ونسخ احتياطية. استخدم اتصال Npgsql من نوع `Host=...;Database=...;Username=...;Password=...;SSL Mode=VerifyFull;Maximum Pool Size=10;Timeout=15`. يدعم الخادم كذلك روابط `postgres://` و`postgresql://` مباشرة. عند ربط Neon يقرأ تلقائياً أول قيمة متاحة بالترتيب: `RR_DATABASE` ثم `POSTGRES_URL_NON_POOLING` ثم `DATABASE_URL` ثم `POSTGRES_URL`. قيمة `RR_DATABASE` الفارغة لا تمنع الرجوع إلى متغيرات Neon. ويمكنه أيضاً قراءة `PGHOST` و`PGDATABASE` و`PGUSER`/`POSTGRES_USER` و`PGPASSWORD`. روابط Neon تُحوّل داخلياً مع TLS من نوع VerifyFull. يحتاج حساب التهيئة صلاحية إنشاء المخطط والجداول. اختر منطقة Vercel قريبة من القاعدة. تخزين المرفقات المشفرة داخل القاعدة يزيد مساحة التخزين وحجم النسخ الاحتياطية؛ راقب التكلفة والسعة.
 2. أنشئ الأسرار وإعداد تطبيق الموظف محلياً، مرة واحدة لنشر جديد:
 
    ```powershell
@@ -14,7 +14,7 @@
    خزّن سلسلة الاتصال في المتغير `$databaseConnection` محلياً دون مشاركتها في المحادثة. ينتج السكربت `.artifacts/deployment/.env` و`client-config.json`؛ كلاهما مستبعد من Git. لا تستخدم مفاتيح جديدة عند تحديث نظام قائم: احتفظ بمفاتيح التشفير والتوقيع الأصلية.
 3. استورد المتغيرات من `.env` في Vercel Project Settings > Environment Variables. راجع قائمة `deploy/vercel.env.example`. المتغيرات الأساسية: `RR_DATABASE` و`RR_MASTER_KEY` و`RR_LEASE_PRIVATE_KEY` و`RR_OWNER_PATH` و`RR_OWNER_PASSWORD` وإعدادات الأدمن و`CRON_SECRET`. عيّن `PORT=8080` و`RR_HOSTING=vercel` و`RR_FILE_STORAGE=postgres` كما في `vercel.json`.
 4. استخدم قاعدة ومفاتيح منفصلة لمعاينات Preview. لا تسمح لمعاينة فرع بإعادة تهيئة حساب المالك أو تعديل بيانات الإنتاج. لا تُفعّل بيانات الإنتاج تلقائياً لكل الفروع.
-5. انشر حزمة Windows المحدثة باستخدام `scripts/Publish-Release.ps1` وملف `client-config.json` الجديد، وارفع ZIP إلى تخزين تنزيل HTTPS. ضع رابط ZIP المباشر في `RR_DOWNLOAD_URL`. يبقى `/download` يعيد 503 حتى تضيف الحزمة. إعداد WhatsApp الفعلي مطلوب لتسجيل الموظفين والتحقق من هواتفهم.
+5. انشر حزمة Windows المحدثة باستخدام `scripts/Publish-Release.ps1` وملف `client-config.json` الجديد كمدخل بناء فقط؛ الحزمة تحتوي ملف `RiyadhArchive.exe` واحداً مع الإعدادات و.NET والمكتبات والتراخيص مضمنة داخله. وارفع ZIP إلى تخزين تنزيل HTTPS. ضع رابط ZIP المباشر في `RR_DOWNLOAD_URL`. يبقى `/download` يعيد 503 حتى تضيف الحزمة. إعداد WhatsApp الفعلي مطلوب لتسجيل الموظفين والتحقق من هواتفهم.
 6. اربط مستودع GitHub بمشروع Vercel، واختر Container إن لم يُكتشف تلقائياً. لا تضف Build Command خاصاً بـNode. `Dockerfile.vercel` يبني الخادم؛ المنصة توجه HTTP إلى منفذ 8080. إعدادات النطاق والشهادات تديرها Vercel.
 
 ## المرفقات وتشغيل النسخ

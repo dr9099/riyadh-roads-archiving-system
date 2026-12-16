@@ -10,6 +10,7 @@
    <WrapPanel><Button Content="حساب جديد" Click="Register_Click" Background="#EAF1F7" Foreground="#015895"/><Button Content="نسيت كلمة المرور؟" Click="Reset_Click" Background="#EAF1F7" Foreground="#015895"/></WrapPanel>
    <Button x:Name="ResumeButton" Content="متابعة جلستي المحفوظة" Click="Resume_Click" Visibility="Collapsed" Background="#EAF1F7" Foreground="#015895"/>
    <TextBlock x:Name="Message" Foreground="#A3452C" Margin="0,16,0,10"/>
+   <TextBlock><Hyperlink Click="Notices_Click">تراخيص المكونات</Hyperlink></TextBlock>
   </StackPanel></Border>
   <Border Grid.Column="1" Background="#015895" CornerRadius="16" Padding="34" Margin="24,0,0,0"><StackPanel VerticalAlignment="Center">
    <TextBlock Text="كل مستند،&#10;في مكانه." Foreground="White" FontSize="42" FontWeight="Bold" Margin="0,0,0,20"/>

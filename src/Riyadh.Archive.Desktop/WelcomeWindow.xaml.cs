@@ -36,4 +36,5 @@ public partial class WelcomeWindow : Window
     }
     void Register_Click(object sender,RoutedEventArgs e){if(connection!=null)new AccountWindow(connection,"register"){Owner=this}.ShowDialog();}
     void Reset_Click(object sender,RoutedEventArgs e){if(connection!=null)new AccountWindow(connection,"reset"){Owner=this}.ShowDialog();}
+    void Notices_Click(object sender,RoutedEventArgs e)=>EmbeddedNotices.Show(this);
 }

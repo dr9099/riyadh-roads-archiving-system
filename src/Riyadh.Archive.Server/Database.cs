@@ -20,7 +20,7 @@ public sealed class Database(IConfiguration config)
         try { await connection.OpenAsync(cancellation); return connection; }
         catch { await connection.DisposeAsync(); throw; }
     }
-    NpgsqlConnection NewConnection() => new(config["RR_DATABASE"] ?? throw new InvalidOperationException("RR_DATABASE is required."));
+    NpgsqlConnection NewConnection() => new(DatabaseConfiguration.Resolve(config));
     public static NpgsqlCommand Cmd(NpgsqlConnection db,string sql,params (string,object?)[] args)
     {
         var cmd=new NpgsqlCommand(sql,db);foreach(var (key,value) in args)cmd.Parameters.AddWithValue(key,value??DBNull.Value);return cmd;

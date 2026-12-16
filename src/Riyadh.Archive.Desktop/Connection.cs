@@ -22,8 +22,7 @@ public sealed class ServerConnection : IDisposable
     public ServerConnection()
     {
         Directory.CreateDirectory(Root);
-        var cfg=Path.Combine(AppContext.BaseDirectory,"client-config.json");
-        config=File.Exists(cfg)?JsonSerializer.Deserialize<ConnectionSettings>(File.ReadAllText(cfg),json)??throw new InvalidDataException():new(Environment.GetEnvironmentVariable("RR_SERVER_BASE_URI")??"",Environment.GetEnvironmentVariable("RR_LEASE_PUBLIC_KEY")??"");
+        config=ClientConfiguration.Connection();
         if(!Uri.TryCreate(config.ServerBaseUri,UriKind.Absolute,out var address))throw new InvalidOperationException("إعداد اتصال التطبيق غير مكتمل. تواصل مع مسؤول النظام.");
         bool local=false;
 #if DEBUG

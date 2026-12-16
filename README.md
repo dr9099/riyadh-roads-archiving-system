@@ -45,7 +45,7 @@ $env:RR_TEST_POSTGRES='Host=127.0.0.1;Port=15432;Username=rrtest;Database=postgr
 
 بعد تحديد النطاق، شغّل `scripts/New-Deployment.ps1` بمعاملات النطاق وهاتف الأدمن وبريده. يولد أسراراً فريدة وملف `client-config.json` عاماً. لا يطبع الأسرار ولا يستبدل مفاتيح نشر موجودة.
 
-`Publish-Release.ps1 -ClientConfig <path>` يبني تطبيق x64 ذاتي الاحتواء ويضع ملف الاتصال بجواره ثم ينشئ ZIP وبصمة SHA-256. يتطلب توقيعه بشهادة الشركة عبر `-CertificateThumbprint` واجتياز التدقيق الشبكي للمكتبات. لا يتطلب تثبيت .NET لدى الموظف. لا توجد أسرار السيرفر داخل الحزمة.
+`Publish-Release.ps1 -ClientConfig <path>` يبني ملف `RiyadhArchive.exe` واحداً لـWindows x64، مضمّناً .NET ومكتباته وإعداد الاتصال العام وإشعارات التراخيص. لا يحتاج الموظف ملف إعدادات أو DLL بجواره أو تثبيت .NET. ملف `client-config.json` مدخل بناء فقط، ولا يوزّع مع التطبيق. ينشئ السكربت ZIP يحتوي EXE فقط وبصمة SHA-256، ويتطلب شهادة الشركة عبر `-CertificateThumbprint` واجتياز التدقيق الشبكي للمكتبات. لا توجد أسرار السيرفر داخل الحزمة.
 
 `deploy/compose.yaml` يجهز PostgreSQL وAPI وبوابة HTTPS مع تخزين دائم. يضيف `deploy/rolling-deploy.sh` تحديث API بين نسختين مع فحص الجاهزية والرجوع على مضيف واحد. راجع دليل النشر وتمرين القبول على Linux قبل استخدامهما لأعمال الشركة.
 

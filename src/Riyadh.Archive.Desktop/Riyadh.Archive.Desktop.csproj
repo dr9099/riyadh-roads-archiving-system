@@ -12,8 +12,12 @@
     <ProjectReference Include="../Riyadh.Archive.Storage/Riyadh.Archive.Storage.csproj" />
     <PackageReference Include="NTwain" Version="3.7.6" />
     <Resource Include="../../موارد/Logo.png" Link="Assets/Logo.png" />
-    <EmbeddedResource Include="ThirdPartyNotices.txt" />
-    <None Update="ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="ThirdPartyNotices.txt" LogicalName="Riyadh.ThirdPartyNotices.txt" />
+    <EmbeddedResource Include="$(ArchiveClientConfig)" LogicalName="Riyadh.ClientConfiguration.json" Condition="'$(ArchiveClientConfig)' != ''" />
     <InternalsVisibleTo Include="Riyadh.Archive.Desktop.Tests" />
   </ItemGroup>
+  <Target Name="RequireEmbeddedClientConfiguration" BeforeTargets="PrepareForPublish">
+    <Error Condition="'$(ArchiveClientConfig)' == ''" Text="Publishing requires -p:ArchiveClientConfig=PATH to embed the public client configuration. Do not distribute a client-config.json sidecar." />
+    <Error Condition="'$(ArchiveClientConfig)' != '' and !Exists('$(ArchiveClientConfig)')" Text="ArchiveClientConfig does not exist." />
+  </Target>
 </Project>

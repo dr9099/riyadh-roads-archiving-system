@@ -11,6 +11,34 @@ internal static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if(args.Length==2&&args[0]=="--verify-standalone")
+        {
+            var standaloneRoot=Path.GetFullPath(".artifacts/standalone-check-"+Guid.NewGuid().ToString("N"));
+            var isolated=Path.Combine(standaloneRoot,"only-exe");Directory.CreateDirectory(isolated);
+            var exe=Path.Combine(isolated,"RiyadhArchive.exe");File.Copy(Path.GetFullPath(args[1]),exe);
+            Check(Directory.GetFiles(isolated).Length==1,"distribution starts with only the executable");
+            string Verify(string name)
+            {
+                var report=Path.Combine(standaloneRoot,name+".json");
+                var start=new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=isolated};
+                start.Environment["DOTNET_ROOT"]=Path.Combine(standaloneRoot,"no-runtime");
+                start.Environment["DOTNET_ROOT_X64"]=Path.Combine(standaloneRoot,"no-runtime");
+                start.Environment["DOTNET_MULTILEVEL_LOOKUP"]="0";
+                start.Environment["RR_SERVER_BASE_URI"]="https://tampered.invalid";
+                start.Environment["RR_LEASE_PUBLIC_KEY"]="invalid";
+                start.ArgumentList.Add("--verify-standalone");start.ArgumentList.Add(report);
+                using var process=Process.Start(start)!;
+                if(!process.WaitForExit(60000)){process.Kill(true);throw new Exception("Standalone startup timeout.");}
+                Check(process.ExitCode==0&&File.Exists(report),"standalone executable initializes without sidecar/runtime configuration: "+name);
+                using var data=System.Text.Json.JsonDocument.Parse(File.ReadAllText(report));
+                Check(data.RootElement.GetProperty("success").GetBoolean()&&data.RootElement.GetProperty("nativeStorage").GetBoolean()&&data.RootElement.GetProperty("embeddedNotices").GetBoolean(),"embedded configuration, licenses, and native encrypted SQLite round trip: "+name);
+                return data.RootElement.GetProperty("ServerBaseUri").GetString()!;
+            }
+            var server=Verify("no-sidecars");
+            File.WriteAllText(Path.Combine(isolated,"client-config.json"),"{\"ServerBaseUri\":\"https://tampered.invalid\",\"LeasePublicKey\":\"invalid\"}");
+            Check(Verify("untrusted-sidecar")==server,"distributed configuration cannot be redirected by an external file or environment variables");
+            Console.WriteLine($"PASS {passed} standalone distribution checks.");return 0;
+        }
         if(args.Length==2&&args[0]=="--verify-worker")
         {
             var directory=Path.GetFullPath(".artifacts/twain-worker-"+Guid.NewGuid().ToString("N"));ScanCapture.InitializeDirectory(directory,Guid.NewGuid(),Guid.NewGuid());

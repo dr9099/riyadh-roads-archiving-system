@@ -4,6 +4,10 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        if(e.Args.Length==2&&e.Args[0]=="--verify-standalone")
+        {
+            Shutdown(StandaloneVerifier.Run(System.IO.Path.GetFullPath(e.Args[1])));return;
+        }
         EventManager.RegisterClassHandler(typeof(Window),FrameworkElement.LoadedEvent,new RoutedEventHandler((sender,args)=>
         {
             if(sender is not Window window||!ReferenceEquals(args.OriginalSource,window))return;
