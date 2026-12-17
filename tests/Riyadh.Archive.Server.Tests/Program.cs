@@ -102,11 +102,12 @@ try
     }
     using(var committed=await Request(HttpMethod.Get,"api/sync/changes?after="+changeCursor,token:emp.Token)){var page=(await committed.Content.ReadFromJsonAsync<DocumentChangesPage>())!;Check(page.Changes.Count==2&&page.Changes[0].Document.EncryptedPayload=="first-uncommitted"&&page.Changes[1].Document.EncryptedPayload=="second-writer","concurrent commits cannot hide a lower sequence behind the cursor");}
     // Exercise upgrade with existing rows inside this randomly named disposable test database only.
-    using(var oldSchema=database.Connect())using(var reset=Database.Cmd(oldSchema,"DROP TRIGGER document_change ON rr.documents; DROP TABLE rr.document_changes; DROP TABLE rr.document_change_clock; DROP TABLE rr.login_admission; DROP TABLE rr.cloud_files; DROP TABLE rr.file_upload_chunks; DROP TABLE rr.file_uploads; DELETE FROM rr.schema_versions WHERE version>=2;"))reset.ExecuteNonQuery();
+    using(var oldSchema=database.Connect())using(var reset=Database.Cmd(oldSchema,"DROP TRIGGER document_change ON rr.documents; DROP TABLE rr.document_changes; DROP TABLE rr.document_change_clock; DROP TABLE rr.login_admission; DROP TABLE rr.account_invites; DROP TABLE rr.cloud_files; DROP TABLE rr.file_upload_chunks; DROP TABLE rr.file_uploads; DELETE FROM rr.schema_versions WHERE version>=2;"))reset.ExecuteNonQuery();
     database.Migrate();
     using(var upgraded=await Request(HttpMethod.Get,"api/sync/changes?after=0",token:emp.Token)){var page=(await upgraded.Content.ReadFromJsonAsync<DocumentChangesPage>())!;Check(page.Changes.Count>0&&page.Changes.All(x=>x.Sequence>0),"schema upgrade backfills existing documents into incremental feed");}
     long migratedClock;using(var migrated=database.Connect())using(var query=Database.Cmd(migrated,"SELECT value FROM rr.document_change_clock WHERE user_id=@u",("u",employee)))migratedClock=(long)query.ExecuteScalar()!;
     database.Migrate();using(var unchanged=database.Connect())using(var query=Database.Cmd(unchanged,"SELECT value FROM rr.document_change_clock WHERE user_id=@u",("u",employee)))Check((long)query.ExecuteScalar()! == migratedClock,"repeated migration preserves existing change cursors");
+    await InvitationChecks.Run(http,database,manager,emp,Check);
     await CloudFileChecks.Run(info,database,crypto,emp,emp2,root,Check);
     var historyEntry=new HistoryEnvelope(Guid.NewGuid(),doc,"encrypted-audit","encrypted-previous");
     using(var saved=await Request(HttpMethod.Put,"api/history",new[]{historyEntry},emp.Token))Check(saved.IsSuccessStatusCode,"private document history can synchronize");

@@ -9,6 +9,7 @@ public sealed class PhoneVerification(Database database,ServerCrypto crypto,ICon
 {
     public async Task<object> Start(OtpRequest request,CancellationToken cancel)
     {
+        if(config["RR_REGISTRATION_MODE"]!="whatsapp")throw new ApiException(503,"التحقق بالرسائل غير مفعّل. اطلب دعوة أو استعادة الحساب من الأدمن.");
         var phone=Secrets.Phone(request.Phone);if(request.Purpose is not ("register" or "reset" or "change-phone"))throw new ApiException(400,"غرض التحقق غير صالح.");
         var token=config["RR_WHATSAPP_TOKEN"];var number=config["RR_WHATSAPP_PHONE_ID"];var template=config["RR_WHATSAPP_TEMPLATE"];var version=config["RR_WHATSAPP_API_VERSION"];
         if(string.IsNullOrWhiteSpace(token)||string.IsNullOrWhiteSpace(number)||string.IsNullOrWhiteSpace(template)||string.IsNullOrWhiteSpace(version))throw new ApiException(503,"خدمة التحقق لم تُجهز بعد. تواصل مع مسؤول النظام.");

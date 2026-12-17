@@ -6,7 +6,7 @@ namespace Riyadh.Archive.Server;
 
 public sealed class Database(IConfiguration config)
 {
-    const int CurrentDatabaseVersion = 5;
+    const int CurrentDatabaseVersion = 6;
 
     public NpgsqlConnection Connect()
     {
@@ -48,6 +48,7 @@ public sealed class Database(IConfiguration config)
           """, ("version", 4));
         admission.ExecuteNonQuery();
         }
+        if (!HasSchema(db, 5)) {
         using var files = Cmd(db, """
           CREATE TABLE rr.file_uploads(id uuid PRIMARY KEY,owner uuid NOT NULL REFERENCES rr.users(id),file_id uuid NOT NULL,length bigint NOT NULL CHECK(length BETWEEN 1 AND 73400320),sha256 text NOT NULL,ready boolean NOT NULL DEFAULT false,expires timestamptz NOT NULL DEFAULT now()+interval '1 hour');
           CREATE INDEX file_upload_expiry ON rr.file_uploads(expires) WHERE NOT ready;
@@ -57,6 +58,12 @@ public sealed class Database(IConfiguration config)
           INSERT INTO rr.schema_versions(version) VALUES(5);
           """);
         files.ExecuteNonQuery();
+        }
+        using(var invites=Cmd(db,"""
+          CREATE TABLE rr.account_invites(id uuid PRIMARY KEY,hash text UNIQUE NOT NULL,phone text NOT NULL,email text NOT NULL,issuer uuid NOT NULL REFERENCES rr.users(id),created timestamptz NOT NULL DEFAULT now(),expires timestamptz NOT NULL,revoked boolean NOT NULL DEFAULT false,redeemed_by uuid REFERENCES rr.users(id));
+          CREATE INDEX account_invites_issuer ON rr.account_invites(issuer);
+          INSERT INTO rr.schema_versions(version) VALUES(6);
+          """))invites.ExecuteNonQuery();
         tx.Commit();
     }
 

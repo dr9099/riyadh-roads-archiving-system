@@ -118,12 +118,14 @@ app.MapPost("/api/auth/otp",(OtpRequest input,PhoneVerification v,CancellationTo
 app.MapPost("/api/auth/verify",(OtpVerify input,PhoneVerification v)=>v.Verify(input)).RequireRateLimiting("auth");
 app.MapPost("/api/auth/register",(RegisterRequest input)=>
 {
+ if(configuration["RR_REGISTRATION_MODE"]!="whatsapp")throw new ApiException(503,"إنشاء الحساب يتطلب دعوة من الأدمن. حدّث التطبيق.");
  var phone=Secrets.Phone(input.Phone);var email=Secrets.Email(input.Email);var password=Secrets.Password(input.Password);using var db=database.Connect();using var tx=db.BeginTransaction();
  if(PhoneVerification.Consume(db,input.VerificationTicket,"register")!=phone)throw new ApiException(400,"رقم الهاتف لا يطابق التحقق.");
  var id=Guid.NewGuid();IdentityService.Insert(db,id,phone,email,Secrets.Field(input.Name),Secrets.Field(input.Job),Secrets.Field(input.Department),password,AccountRole.Employee,0,false,crypto);Database.Audit(db,id,"registration_pending");tx.Commit();return Results.Accepted(value:new{message="تم تقديم الطلب. انتظر موافقة الأدمن قبل الدخول."});
 }).RequireRateLimiting("auth");
 app.MapPost("/api/auth/reset",(PasswordReset input)=>
 {
+ if(configuration["RR_REGISTRATION_MODE"]!="whatsapp")throw new ApiException(503,"اطلب كلمة مرور مؤقتة من الأدمن.");
  var hash=Secrets.Password(input.NewPassword);using var db=database.Connect();using var tx=db.BeginTransaction();var phone=PhoneVerification.Consume(db,input.Ticket,"reset");
  using var update=Database.Cmd(db,"UPDATE rr.users SET password=@p,rotate=false WHERE phone=@phone AND role<>2 RETURNING id",("p",hash),("phone",phone));var id=update.ExecuteScalar();
  if(id is Guid user){using var revoke=Database.Cmd(db,"DELETE FROM rr.sessions WHERE user_id=@id",("id",user));revoke.ExecuteNonQuery();Database.Audit(db,user,"password_reset");}tx.Commit();return Results.Ok(new{message="تمت معالجة طلب إعادة التعيين. سجّل الدخول بكلمة المرور الجديدة."});
@@ -269,6 +271,7 @@ app.MapPost("/"+ownerPath+"/users/{id:guid}/name",(Guid id,NameRequest input,Htt
  var p=identity.Require(c,AccountRole.Owner);using var db=database.Connect();using var cmd=Database.Cmd(db,"UPDATE rr.users SET name=@n WHERE id=@id AND role<>2",("n",Secrets.Field(input.Name)),("id",id));if(cmd.ExecuteNonQuery()!=1)throw new ApiException(404,"الحساب غير موجود.");Database.Audit(db,p.Id,"user_name_changed",id);return Results.NoContent();
 });
 TemplateEndpoints.Map(app,database,identity);
+InvitationEndpoints.Map(app,database,identity,crypto);
 PersonalEndpoints.Map(app,database,identity);
 HistoryEndpoints.Map(app,database,identity);
 DocumentChangesEndpoints.Map(app,database,identity);

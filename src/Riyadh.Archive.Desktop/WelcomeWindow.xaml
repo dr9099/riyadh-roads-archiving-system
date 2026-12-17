@@ -7,7 +7,7 @@
    <TextBlock Text="رقم الهاتف أو البريد الإلكتروني"/><TextBox x:Name="Identity" FlowDirection="LeftToRight"/>
    <TextBlock Text="كلمة المرور"/><PasswordBox x:Name="Password"/>
    <Button x:Name="LoginButton" Content="تسجيل الدخول" Click="Login_Click"/>
-   <WrapPanel><Button Content="حساب جديد" Click="Register_Click" Background="#EAF1F7" Foreground="#015895"/><Button Content="نسيت كلمة المرور؟" Click="Reset_Click" Background="#EAF1F7" Foreground="#015895"/></WrapPanel>
+   <WrapPanel><Button Content="حساب جديد بدعوة" Click="Register_Click" Background="#EAF1F7" Foreground="#015895"/><Button Content="نسيت كلمة المرور؟" Click="Reset_Click" Background="#EAF1F7" Foreground="#015895"/></WrapPanel>
    <Button x:Name="ResumeButton" Content="متابعة جلستي المحفوظة" Click="Resume_Click" Visibility="Collapsed" Background="#EAF1F7" Foreground="#015895"/>
    <TextBlock x:Name="Message" Foreground="#A3452C" Margin="0,16,0,10"/>
    <TextBlock><Hyperlink Click="Notices_Click">تراخيص المكونات</Hyperlink></TextBlock>

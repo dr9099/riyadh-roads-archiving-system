@@ -9,6 +9,9 @@ namespace Riyadh.Archive.Desktop;
 
 public sealed record EmployeeRow(Guid Id,string Name,string Phone,string Email,string Job,string Department,int Role,int Approval,bool Disabled,string? Note,DateTime? LastSeen,string? LastAction,DateTime? LastActionAt);
 public sealed record ActivityRow(long Id,Guid Actor,string Name,string Action,Guid? Target,DateTime At);
+public sealed record InvitationRow(Guid Id,string Phone,string Email,DateTimeOffset ExpiresUtc,bool Revoked,bool Redeemed);
+public sealed record IssuedInvitation(Guid Id,string Code,string Phone,string Email,DateTimeOffset ExpiresUtc);
+
 
 public sealed class AdminWindow : Window
 {
@@ -20,6 +23,7 @@ public sealed class AdminWindow : Window
         this.connection=connection;Title="طرق الرياض • إدارة الأرشيف";Width=1400;Height=900;MinWidth=1050;MinHeight=700;WindowStartupLocation=WindowStartupLocation.CenterScreen;
         var layout=new DockPanel{Margin=new(24)};var menu=new WrapPanel();DockPanel.SetDock(menu,Dock.Top);layout.Children.Add(menu);DockPanel.SetDock(status,Dock.Bottom);layout.Children.Add(status);layout.Children.Add(content);Content=layout;
         foreach(var item in new (string,Func<Task>)[]{("لوحة المتابعة",Dashboard),("طلبات الحسابات",()=>Users(true)),("الموظفون",()=>Users(false)),("سجل العمليات",Activity),("القوائم والثوابت",Catalog),("إعدادات الشركة",Settings),("تسجيل الخروج",Logout)})menu.Children.Add(Button(item.Item1,item.Item2));
+        menu.Children.Insert(1,Button("دعوات الموظفين",Invitations));
         Loaded+=async(_,_)=>await Run(Dashboard);
     }
     Button Button(string text,Func<Task> action){var b=new Button{Content=text};b.Click+=async(_,_)=>{b.IsEnabled=false;try{await Run(action);}finally{b.IsEnabled=true;}};return b;}
@@ -38,9 +42,24 @@ public sealed class AdminWindow : Window
     {
         var rows=await connection.Send<List<EmployeeRow>>(HttpMethod.Get,"api/admin/users");var p=Panel(pending?"طلبات إنشاء الحساب":"الموظفون ومتابعة النشاط");var grid=Grid(rows.Where(x=>x.Role==0&&(pending?x.Approval==0:x.Approval!=0)).ToList(),("الاسم","Name"),("الهاتف","Phone"),("الوظيفة","Job"),("الإدارة","Department"),("آخر اتصال","LastSeen"),("آخر عملية","LastAction"),("وقتها","LastActionAt"),("موقوف","Disabled"));p.Children.Add(grid);
         var note=new TextBox{MinHeight=65,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true};p.Children.Add(new TextBlock{Text="ملاحظة خاصة بالأدمن",Margin=new(0,12,0,4)});p.Children.Add(note);grid.SelectionChanged+=(_,_)=>note.Text=(grid.SelectedItem as EmployeeRow)?.Note??"";
-        var actions=new WrapPanel();p.Children.Add(actions);
+        var actions=new WrapPanel();p.Children.Add(actions);        if(!pending)actions.Children.Add(Button("إصدار كلمة مرور مؤقتة",async()=>{if(grid.SelectedItem is not EmployeeRow u)return;if(MessageBox.Show(this,"ستُلغى جلسات الموظف ويُطلب منه تغيير كلمة المرور بعد الدخول. متابعة؟","استعادة حساب",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;var r=await connection.Send<Dictionary<string,string>>(HttpMethod.Post,$"api/admin/users/{u.Id}/reset-password",new{});var box=new TextBox{Text=r["temporaryPassword"],IsReadOnly=true,Margin=new(20),FlowDirection=FlowDirection.LeftToRight};new Window{Owner=this,Title="كلمة مرور مؤقتة — سلّمها للموظف بأمان",Width=550,Height=180,Content=box,WindowStartupLocation=WindowStartupLocation.CenterOwner}.ShowDialog();}));
         foreach(var accept in new[]{true,false})actions.Children.Add(Button(accept?"قبول الحساب / حفظ الملاحظة":"رفض الحساب",async()=>{if(grid.SelectedItem is not EmployeeRow u)return;await connection.Send<object>(HttpMethod.Post,$"api/admin/users/{u.Id}/decision",new{accept,note=note.Text});await Users(pending);}));
         if(!pending){actions.Children.Add(Button("تفعيل / إيقاف الدخول",async()=>{if(grid.SelectedItem is not EmployeeRow u)return;await connection.Send<object>(HttpMethod.Post,$"api/admin/users/{u.Id}/enabled",new{enabled=u.Disabled});await Users(false);}));actions.Children.Add(Button("فتح الدردشة",()=>{if(grid.SelectedItem is EmployeeRow u)new ChatWindow(connection,u.Id,u.Name){Owner=this}.Show();return Task.CompletedTask;}));}content.Content=p;
+    }
+    async Task Invitations()
+    {
+        var p=Panel("دعوات الموظفين");
+        p.Children.Add(new TextBlock{Text="الدعوة مرتبطة بالهاتف والبريد، صالحة 72 ساعة وتستخدم مرة واحدة. اعتماد الحساب لا يثبت ملكية الهاتف.",TextWrapping=TextWrapping.Wrap});
+        var phone=new TextBox{FlowDirection=FlowDirection.LeftToRight};var email=new TextBox{FlowDirection=FlowDirection.LeftToRight};
+        p.Children.Add(new TextBlock{Text="هاتف الموظف بالصيغة الدولية"});p.Children.Add(phone);p.Children.Add(new TextBlock{Text="بريد الموظف"});p.Children.Add(email);
+        var code=new TextBox{IsReadOnly=true,FlowDirection=FlowDirection.LeftToRight,TextWrapping=TextWrapping.Wrap};
+        p.Children.Add(Button("إصدار دعوة",async()=>{var result=await connection.Send<IssuedInvitation>(HttpMethod.Post,"api/admin/invitations",new{phone=phone.Text,email=email.Text});code.Text=result.Code;MessageBox.Show(this,"احفظ رمز الدعوة وسلّمه للموظف بقناة موثوقة. لن يعرضه الخادم مرة أخرى. تنتهي الدعوة: "+result.ExpiresUtc.ToLocalTime(),"صدرت الدعوة");}));
+        p.Children.Add(new TextBlock{Text="رمز الدعوة — يظهر عند الإصدار فقط"});p.Children.Add(code);
+        p.Children.Add(Button("نسخ رمز الدعوة",()=>{if(code.Text.Length>0)Clipboard.SetText(code.Text);return Task.CompletedTask;}));
+        var rows=await connection.Send<List<InvitationRow>>(HttpMethod.Get,"api/admin/invitations");
+        var grid=Grid(rows,("الهاتف","Phone"),("البريد","Email"),("تنتهي","ExpiresUtc"),("مستخدمة","Redeemed"),("ملغاة","Revoked"));p.Children.Add(grid);
+        p.Children.Add(Button("إلغاء الدعوة المحددة",async()=>{if(grid.SelectedItem is InvitationRow row){await connection.Send<object>(HttpMethod.Delete,"api/admin/invitations/"+row.Id);await Invitations();}}));
+        p.Children.Add(Button("تحديث القائمة",Invitations));content.Content=new ScrollViewer{Content=p};
     }
     async Task Activity()
     {

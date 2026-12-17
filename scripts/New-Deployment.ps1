@@ -25,6 +25,7 @@ try {
         "RR_OWNER_PATH=$(New-RandomHex)", "RR_OWNER_PASSWORD=$(New-RandomHex)",
         "RR_BOOTSTRAP_PHONE=$AdminPhone", "RR_BOOTSTRAP_EMAIL=$AdminEmail", "RR_BOOTSTRAP_PASSWORD=$(New-RandomHex)",
         'RR_STORAGE_PATH=/srv/riyadh-archive/data','RR_RELEASE_PATH=/srv/riyadh-archive/releases',
+        'RR_REGISTRATION_MODE=invite',
         'RR_WHATSAPP_TOKEN=','RR_WHATSAPP_PHONE_ID=','RR_WHATSAPP_TEMPLATE=','RR_WHATSAPP_API_VERSION=','RR_WHATSAPP_LANGUAGE=ar'
     )
     if($Target -eq 'Vercel') {
